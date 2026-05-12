@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Build-AI-Thon: Brain.Bots.Boom - Pacman</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #000;
+            font-family: 'Press Start 2P', monospace;
+            color: #00FF41;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            position: relative;
+        }
+
+        #gameContainer {
+            position: relative;
+            max-width: 100vw;
+            max-height: 100vh;
+        }
+
+        #crtFrame {
+            position: relative;
+            padding: 40px;
+            background: radial-gradient(ellipse at center, 
+                rgba(0, 40, 20, 0.15) 0%, 
+                rgba(0, 20, 10, 0.1) 40%, 
+                rgba(0, 0, 0, 0.95) 80%, 
+                #000 100%);
+            border-radius: 20px;
+            box-shadow: 
+                0 0 25px rgba(0, 255, 65, 0.2),
+                0 0 40px rgba(0, 255, 65, 0.1),
+                inset 0 0 30px rgba(0, 255, 65, 0.05);
+        }
+
+        #scoreDisplay {
+            text-align: center;
+            font-size: 16px;
+            margin-bottom: 20px;
+            letter-spacing: 3px;
+        }
+
+        #gameCanvas {
+            display: block;
+            background: #000;
+            border: 3px solid #00FF41;
+            box-shadow: 
+                0 0 15px rgba(0, 255, 65, 0.25),
+                0 0 25px rgba(0, 255, 65, 0.12),
+                inset 0 0 30px rgba(0, 255, 65, 0.03);
+            position: relative;
+        }
+
+        /* CRT Grid overlay */
+        #canvasWrapper {
+            position: relative;
+        }
+
+        #canvasWrapper::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 65, 0.015),
+                    rgba(0, 255, 65, 0.015) 1px,
+                    transparent 1px,
+                    transparent 20px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(0, 255, 65, 0.015),
+                    rgba(0, 255, 65, 0.015) 1px,
+                    transparent 1px,
+                    transparent 20px
+                );
+            pointer-events: none;
+            z-index: 10;
+        }
+
+        /* CRT Scanline effect */
+        #canvasWrapper::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.05),
+                rgba(0, 0, 0, 0.05) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none;
+            z-index: 11;
+        }
+
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.95);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #000;
+            border: 4px solid #00FF41;
+            padding: 40px;
+            max-width: 90%;
+            width: 600px;
+            text-align: center;
+            box-shadow: 
+                0 0 20px rgba(0, 255, 65, 0.3),
+                0 0 35px rgba(0, 255, 65, 0.15),
+                inset 0 0 25px rgba(0, 255, 65, 0.05);
+            animation: glowPulse 2s infinite;
+            position: relative;
+        }
+
+        /* Grid overlay on modal */
+        .modal-content::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 65, 0.015),
+                    rgba(0, 255, 65, 0.015) 1px,
+                    transparent 1px,
+                    transparent 15px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(0, 255, 65, 0.015),
+                    rgba(0, 255, 65, 0.015) 1px,
+                    transparent 1px,
+                    transparent 15px
+                );
+            pointer-events: none;
+        }
+
+        @keyframes glowPulse {
+            0%, 100% { 
+                box-shadow: 
+                    0 0 20px rgba(0, 255, 65, 0.3),
+                    0 0 35px rgba(0, 255, 65, 0.15),
+                    inset 0 0 25px rgba(0, 255, 65, 0.05);
+            }
+            50% { 
+                box-shadow: 
+                    0 0 25px rgba(0, 255, 65, 0.35),
+                    0 0 40px rgba(0, 255, 65, 0.18),
+                    inset 0 0 28px rgba(0, 255, 65, 0.06);
+            }
+        }
+
+        .modal-title {
+            font-size: 20px;
+            margin-bottom: 20px;
+            line-height: 1.6;
+            position: relative;
+            z-index: 1;
+        }
+
+        .modal-message {
+            font-size: 12px;
+            line-height: 1.8;
+            margin-bottom: 30px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .modal-button {
+            background: #000;
+            color: #00FF41;
+            border: 3px solid #00FF41;
+            padding: 15px 35px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 12px;
+            cursor: pointer;
+            box-shadow: 
+                0 0 12px rgba(0, 255, 65, 0.3),
+                0 0 20px rgba(0, 255, 65, 0.15);
+            transition: all 0.3s;
+            position: relative;
+            z-index: 1;
+        }
+
+        .modal-button:hover {
+            background: #00FF41;
+            color: #000;
+            box-shadow: 
+                0 0 20px rgba(0, 255, 65, 0.5),
+                0 0 30px rgba(0, 255, 65, 0.25);
+        }
+
+        /* Mobile controls */
+        #mobileControls {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+        }
+
+        .control-pad {
+            display: grid;
+            grid-template-columns: repeat(3, 60px);
+            grid-template-rows: repeat(3, 60px);
+            gap: 5px;
+        }
+
+        .control-btn {
+            background: rgba(0, 255, 65, 0.12);
+            border: 2px solid #00FF41;
+            color: #00FF41;
+            font-size: 24px;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 
+                0 0 8px rgba(0, 255, 65, 0.25),
+                inset 0 0 6px rgba(0, 255, 65, 0.04);
+            touch-action: manipulation;
+            user-select: none;
+        }
+
+        .control-btn:active {
+            background: rgba(0, 255, 65, 0.25);
+            box-shadow: 
+                0 0 15px rgba(0, 255, 65, 0.4),
+                inset 0 0 12px rgba(0, 255, 65, 0.08);
+        }
+
+        .control-btn.center {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Intro Screen Styles */
+        #introScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 2000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Heavy analog noise background */
+        #introScreen::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 65, 0.03) 0px,
+                    transparent 1px,
+                    transparent 2px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 0, 222, 0.02) 0px,
+                    transparent 1px,
+                    transparent 2px
+                );
+            animation: vhsNoise 0.2s infinite, magneticWave 3s infinite ease-in-out;
+            opacity: 0.6;
+        }
+
+        /* Magnetic wave rolling effect */
+        #introScreen::after {
+            content: '';
+            position: absolute;
+            top: -100%;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                180deg,
+                transparent 0%,
+                rgba(0, 255, 65, 0.1) 30%,
+                rgba(0, 255, 65, 0.15) 50%,
+                rgba(0, 255, 65, 0.1) 70%,
+                transparent 100%
+            );
+            animation: magneticRoll 4s infinite linear;
+        }
+
+        #introScreen.hidden {
+            display: none;
+        }
+
+        /* Second intro screen */
+        #introScreen2 {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 2000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        #introScreen2.active {
+            display: flex;
+        }
+
+        #introScreen2.hidden {
+            display: none;
+        }
+
+        /* Apply same effects to second screen */
+        #introScreen2::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: 
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(0, 255, 65, 0.03) 0px,
+                    transparent 1px,
+                    transparent 2px
+                ),
+                repeating-linear-gradient(
+                    90deg,
+                    rgba(255, 0, 222, 0.02) 0px,
+                    transparent 1px,
+                    transparent 2px
+                );
+            animation: vhsNoise 0.2s infinite, magneticWave 3s infinite ease-in-out;
+            opacity: 0.6;
+        }
+
+        #introScreen2::after {
+            content: '';
+            position: absolute;
+            top: -100%;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                180deg,
+                transparent 0%,
+                rgba(0, 255, 65, 0.1) 30%,
+                rgba(0, 255, 65, 0.15) 50%,
+                rgba(0, 255, 65, 0.1) 70%,
+                transparent 100%
+            );
+            animation: magneticRoll 4s infinite linear;
+        }
+
+        .intro-text-wrapper {
+            position: relative;
+            z-index: 10;
+        }
+
+        .intro-text {
+            font-size: 48px;
+            color: #00FF41;
+            font-family: 'Press Start 2P', monospace;
+            text-align: center;
+            letter-spacing: 8px;
+            position: relative;
+            animation: subtleFlicker 0.1s infinite;
+            filter: contrast(1.1);
+        }
+
+        .intro-subtext {
+            font-size: 24px;
+            color: #00FF41;
+            font-family: 'Press Start 2P', monospace;
+            text-align: center;
+            opacity: 0;
+            animation: fadeInSlow 2s 3s forwards;
+            letter-spacing: 4px;
+            margin-top: 30px;
+            filter: contrast(1.1);
+        }
+
+        /* VHS noise animation */
+        @keyframes vhsNoise {
+            0% { transform: translate(0, 0); }
+            10% { transform: translate(-2px, 1px); }
+            20% { transform: translate(1px, -1px); }
+            30% { transform: translate(-1px, 2px); }
+            40% { transform: translate(2px, -2px); }
+            50% { transform: translate(-2px, -1px); }
+            60% { transform: translate(1px, 1px); }
+            70% { transform: translate(-1px, -2px); }
+            80% { transform: translate(2px, 1px); }
+            90% { transform: translate(1px, -1px); }
+            100% { transform: translate(0, 0); }
+        }
+
+        /* Magnetic wave distortion */
+        @keyframes magneticWave {
+            0% { 
+                transform: scaleY(1);
+                opacity: 0.6;
+            }
+            50% { 
+                transform: scaleY(1.02);
+                opacity: 0.8;
+            }
+            100% { 
+                transform: scaleY(1);
+                opacity: 0.6;
+            }
+        }
+
+        /* Magnetic roll effect */
+        @keyframes magneticRoll {
+            0% {
+                top: -100%;
+            }
+            100% {
+                top: 100%;
+            }
+        }
+
+        /* Subtle flicker for text */
+        @keyframes subtleFlicker {
+            0% { opacity: 1; }
+            50% { opacity: 0.98; }
+            100% { opacity: 1; }
+        }
+
+        @keyframes fadeInSlow {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* RGB Color shift glitch layers around text */
+        .intro-text::before {
+            content: attr(data-text);
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            color: transparent;
+            text-shadow: -2px 0 #ff00de;
+            animation: colorShiftLeft 0.3s infinite;
+            z-index: -1;
+        }
+
+        .intro-text::after {
+            content: attr(data-text);
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            color: transparent;
+            text-shadow: 2px 0 #00fff9;
+            animation: colorShiftRight 0.4s infinite;
+            z-index: -1;
+        }
+
+        /* Color shift animations */
+        @keyframes colorShiftLeft {
+            0% { 
+                transform: translate(-2px, 0);
+                opacity: 0.7;
+            }
+            25% { 
+                transform: translate(-3px, 0);
+                opacity: 0.8;
+            }
+            50% { 
+                transform: translate(-1px, 0);
+                opacity: 0.6;
+            }
+            75% { 
+                transform: translate(-2px, 0);
+                opacity: 0.9;
+            }
+            100% { 
+                transform: translate(-2px, 0);
+                opacity: 0.7;
+            }
+        }
+
+        @keyframes colorShiftRight {
+            0% { 
+                transform: translate(2px, 0);
+                opacity: 0.6;
+            }
+            33% { 
+                transform: translate(3px, 0);
+                opacity: 0.8;
+            }
+            66% { 
+                transform: translate(1px, 0);
+                opacity: 0.7;
+            }
+            100% { 
+                transform: translate(2px, 0);
+                opacity: 0.6;
+            }
+        }
+
+        /* VHS tracking error lines */
+        .tracking-lines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .tracking-line {
+            position: absolute;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, 
+                transparent 0%, 
+                rgba(255, 0, 222, 0.5) 20%, 
+                rgba(0, 255, 255, 0.5) 50%,
+                rgba(255, 0, 222, 0.5) 80%,
+                transparent 100%
+            );
+            animation: trackingError 2s infinite linear;
+            opacity: 0;
+        }
+
+        .tracking-line:nth-child(1) {
+            top: 20%;
+            animation-delay: 0s;
+        }
+
+        .tracking-line:nth-child(2) {
+            top: 45%;
+            animation-delay: 0.7s;
+        }
+
+        .tracking-line:nth-child(3) {
+            top: 70%;
+            animation-delay: 1.4s;
+        }
+
+        @keyframes trackingError {
+            0% {
+                opacity: 0;
+                transform: translateY(0) scaleX(0);
+            }
+            5% {
+                opacity: 0.8;
+                transform: translateY(0) scaleX(1);
+            }
+            10% {
+                opacity: 0;
+                transform: translateY(100px) scaleX(0.5);
+            }
+            100% {
+                opacity: 0;
+                transform: translateY(100px) scaleX(0.5);
+            }
+        }
+
+        /* Pixel distortion overlay */
+        .pixel-distortion {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                transparent 0px,
+                rgba(0, 0, 0, 0.1) 1px,
+                transparent 2px
+            );
+            animation: scanlines 8s infinite linear;
+            pointer-events: none;
+            z-index: 8;
+        }
+
+        @keyframes scanlines {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(10px); }
+        }
+
+        @media (max-width: 768px) {
+            .intro-text {
+                font-size: 28px;
+                letter-spacing: 4px;
+            }
+            
+            .intro-subtext {
+                font-size: 14px;
+                letter-spacing: 2px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .intro-text {
+                font-size: 20px;
+                letter-spacing: 2px;
+            }
+            
+            .intro-subtext {
+                font-size: 12px;
+                letter-spacing: 1px;
+            }
+        }
+
+        @media (max-width: 768px) {
+            #mobileControls {
+                display: block;
+            }
+
+            #scoreDisplay {
+                font-size: 12px;
+            }
+
+            .modal-title {
+                font-size: 14px;
+            }
+
+            .modal-message {
+                font-size: 10px;
+            }
+
+            .modal-button {
+                font-size: 10px;
+                padding: 12px 20px;
+            }
+
+            #crtFrame {
+                padding: 25px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            #crtFrame {
+                padding: 15px;
+            }
+
+            .control-pad {
+                grid-template-columns: repeat(3, 50px);
+                grid-template-rows: repeat(3, 50px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Intro Screen -->
+    <div id="introScreen">
+        <div class="tracking-lines">
+            <div class="tracking-line"></div>
+            <div class="tracking-line"></div>
+            <div class="tracking-line"></div>
+        </div>
+        <div class="pixel-distortion"></div>
+        <div class="intro-text-wrapper">
+            <div class="intro-text" data-text="BUILD-AI-THON">BUILD-AI-THON</div>
+            <div class="intro-subtext">2026</div>
+        </div>
+    </div>
+
+    <!-- Second Intro Screen -->
+    <div id="introScreen2">
+        <div class="tracking-lines">
+            <div class="tracking-line"></div>
+            <div class="tracking-line"></div>
+            <div class="tracking-line"></div>
+        </div>
+        <div class="pixel-distortion"></div>
+        <div class="intro-text-wrapper">
+            <div class="intro-text" data-text="Shall we play a game?">Shall we play a game?</div>
+        </div>
+    </div>
+
+    <div id="gameContainer">
+        <div id="crtFrame">
+            <div id="scoreDisplay">SCORE: 0</div>
+            <div id="canvasWrapper">
+                <canvas id="gameCanvas"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Welcome Modal -->
+    <div id="welcomeModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-title" style="font-size: 24px; margin-bottom: 15px;">
+                BUILD-AI-THON
+            </div>
+            <div class="modal-title" style="font-size: 18px; margin-bottom: 25px;">
+                Brain.Bots.Boom.
+            </div>
+            <div class="modal-message">
+                Use arrow keys or touch controls<br>
+                to navigate the maze.<br><br>
+                Eat dots to score points.<br>
+                Avoid the ghosts!<br><br>
+                Score 100 points to unlock<br>
+                the cheat code!
+            </div>
+            <button class="modal-button" onclick="startGame()">START GAME</button>
+        </div>
+    </div>
+
+    <!-- Win Modal -->
+    <div id="winModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-title">CHEAT CODE UNLOCKED!</div>
+            <div class="modal-message">
+                Having people from multi-discipline<br>
+                from your team will get you<br>
+                bonus points on Build-AI-Thon.
+            </div>
+            <button class="modal-button" onclick="restartGame()">PLAY AGAIN</button>
+        </div>
+    </div>
+
+    <!-- Lose Modal -->
+    <div id="loseModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-title">GAME OVER</div>
+            <div class="modal-message">
+                Score: <span id="finalScore">0</span>
+            </div>
+            <button class="modal-button" onclick="restartGame()">TRY AGAIN</button>
+        </div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobileControls">
+        <div class="control-pad">
+            <div class="control-btn center"></div>
+            <div class="control-btn" data-direction="up">▲</div>
+            <div class="control-btn center"></div>
+            <div class="control-btn" data-direction="left">◀</div>
+            <div class="control-btn center"></div>
+            <div class="control-btn" data-direction="right">▶</div>
+            <div class="control-btn center"></div>
+            <div class="control-btn" data-direction="down">▼</div>
+            <div class="control-btn center"></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreDisplay = document.getElementById('scoreDisplay');
+        const introScreen = document.getElementById('introScreen');
+        const introScreen2 = document.getElementById('introScreen2');
+        const welcomeModal = document.getElementById('welcomeModal');
+        const winModal = document.getElementById('winModal');
+        const loseModal = document.getElementById('loseModal');
+        const finalScoreSpan = document.getElementById('finalScore');
+
+        // Handle intro screen sequence
+        // First screen: BUILD-AI-THON 2026 (10 seconds)
+        setTimeout(() => {
+            introScreen.classList.add('hidden');
+            introScreen2.classList.add('active');
+        }, 10000);
+
+        // Second screen: Shall we play a game? (5 seconds)
+        setTimeout(() => {
+            introScreen2.classList.add('hidden');
+            welcomeModal.classList.add('active');
+        }, 15000); // 10s + 5s = 15s total
+
+        // Game configuration
+        const TILE_SIZE = 20;
+        const GRID_WIDTH = 19;
+        const GRID_HEIGHT = 21;
+        const GREEN = '#00FF41';
+        const DARK_GREEN = '#00AA2B';
+
+        // Set canvas size
+        canvas.width = GRID_WIDTH * TILE_SIZE;
+        canvas.height = GRID_HEIGHT * TILE_SIZE;
+
+        // Maze layout (1 = wall, 0 = path, 2 = dot)
+        const maze = [
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+            [1,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,1],
+            [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+            [1,2,1,1,2,1,2,1,1,1,1,1,2,1,2,1,1,2,1],
+            [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+            [1,1,1,1,2,1,1,1,0,1,0,1,1,1,2,1,1,1,1],
+            [1,1,1,1,2,1,0,0,0,0,0,0,0,1,2,1,1,1,1],
+            [1,1,1,1,2,0,0,1,1,0,1,1,0,0,2,1,1,1,1],
+            [0,0,0,0,2,0,0,1,0,0,0,1,0,0,2,0,0,0,0],
+            [1,1,1,1,2,0,0,1,1,1,1,1,0,0,2,1,1,1,1],
+            [1,1,1,1,2,1,0,0,0,0,0,0,0,1,2,1,1,1,1],
+            [1,1,1,1,2,1,0,1,1,1,1,1,0,1,2,1,1,1,1],
+            [1,2,2,2,2,2,2,2,2,1,2,2,2,2,2,2,2,2,1],
+            [1,2,1,1,2,1,1,1,2,1,2,1,1,1,2,1,1,2,1],
+            [1,2,2,1,2,2,2,2,2,0,2,2,2,2,2,1,2,2,1],
+            [1,1,2,1,2,1,2,1,1,1,1,1,2,1,2,1,2,1,1],
+            [1,2,2,2,2,1,2,2,2,1,2,2,2,1,2,2,2,2,1],
+            [1,2,1,1,1,1,1,1,2,1,2,1,1,1,1,1,1,2,1],
+            [1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,1],
+            [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]
+        ];
+
+        // Game state
+        let score = 0;
+        let gameRunning = false;
+        let animationFrame = 0;
+
+        // Player
+        const player = {
+            x: 9,
+            y: 15,
+            direction: { x: 0, y: 0 },
+            nextDirection: { x: 0, y: 0 },
+            speed: 0.1,
+            position: { x: 9, y: 15 },
+            mouthOpen: true
+        };
+
+        // Ghosts - start very slow and cautious
+        const ghosts = [
+            { x: 8, y: 9, direction: { x: 1, y: 0 }, speed: 0.04, position: { x: 8, y: 9 }, type: 0, startDelay: 60 },
+            { x: 10, y: 9, direction: { x: -1, y: 0 }, speed: 0.04, position: { x: 10, y: 9 }, type: 1, startDelay: 120 }
+        ];
+
+        // Input handling
+        const keys = {};
+        
+        document.addEventListener('keydown', (e) => {
+            // Prevent default scrolling for arrow keys
+            if(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                e.preventDefault();
+            }
+            keys[e.key] = true;
+            handleInput();
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        // Mobile controls
+        document.querySelectorAll('.control-btn').forEach(btn => {
+            btn.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                const direction = btn.dataset.direction;
+                if (direction) {
+                    switch(direction) {
+                        case 'up': player.nextDirection = { x: 0, y: -1 }; break;
+                        case 'down': player.nextDirection = { x: 0, y: 1 }; break;
+                        case 'left': player.nextDirection = { x: -1, y: 0 }; break;
+                        case 'right': player.nextDirection = { x: 1, y: 0 }; break;
+                    }
+                }
+            });
+        });
+
+        function handleInput() {
+            if (keys['ArrowUp'] || keys['w'] || keys['W']) {
+                player.nextDirection = { x: 0, y: -1 };
+            }
+            if (keys['ArrowDown'] || keys['s'] || keys['S']) {
+                player.nextDirection = { x: 0, y: 1 };
+            }
+            if (keys['ArrowLeft'] || keys['a'] || keys['A']) {
+                player.nextDirection = { x: -1, y: 0 };
+            }
+            if (keys['ArrowRight'] || keys['d'] || keys['D']) {
+                player.nextDirection = { x: 1, y: 0 };
+            }
+        }
+
+        function canMove(x, y) {
+            const gridX = Math.round(x);
+            const gridY = Math.round(y);
+            if (gridX < 0 || gridX >= GRID_WIDTH || gridY < 0 || gridY >= GRID_HEIGHT) return false;
+            return maze[gridY][gridX] !== 1;
+        }
+
+        function isAligned(pos) {
+            return Math.abs(pos - Math.round(pos)) < 0.1;
+        }
+
+        function updatePlayer() {
+            // Continuously check for input
+            handleInput();
+            
+            // Try to change direction if we have a new direction queued
+            if (player.nextDirection.x !== 0 || player.nextDirection.y !== 0) {
+                // Check if the new direction is different from current
+                if (player.nextDirection.x !== player.direction.x || player.nextDirection.y !== player.direction.y) {
+                    // Calculate where we would be if we moved in the new direction
+                    const futureX = player.position.x + player.nextDirection.x * player.speed;
+                    const futureY = player.position.y + player.nextDirection.y * player.speed;
+                    
+                    // Check if we can move in that direction
+                    const checkX = Math.round(futureX);
+                    const checkY = Math.round(futureY);
+                    
+                    if (checkX >= 0 && checkX < GRID_WIDTH && checkY >= 0 && checkY < GRID_HEIGHT && canMove(checkX, checkY)) {
+                        player.direction = { ...player.nextDirection };
+                    }
+                }
+            }
+
+            // Move player in current direction
+            if (player.direction.x !== 0 || player.direction.y !== 0) {
+                const newX = player.position.x + player.direction.x * player.speed;
+                const newY = player.position.y + player.direction.y * player.speed;
+
+                // Check if the new position is valid
+                const checkX = Math.round(newX);
+                const checkY = Math.round(newY);
+                
+                if (checkX >= 0 && checkX < GRID_WIDTH && checkY >= 0 && checkY < GRID_HEIGHT && canMove(checkX, checkY)) {
+                    player.position.x = newX;
+                    player.position.y = newY;
+                } else {
+                    // If we hit a wall, stop moving
+                    player.direction = { x: 0, y: 0 };
+                }
+            }
+
+            // Update grid position
+            player.x = Math.round(player.position.x);
+            player.y = Math.round(player.position.y);
+
+            // Eat dots
+            if (maze[player.y][player.x] === 2) {
+                maze[player.y][player.x] = 0;
+                score++;
+                updateScore();
+                
+                // Check win condition - unlock cheat code at 100 points
+                if (score >= 100) {
+                    gameRunning = false;
+                    showWinModal();
+                }
+            }
+
+            // Animate mouth
+            if (animationFrame % 10 === 0) {
+                player.mouthOpen = !player.mouthOpen;
+            }
+        }
+
+        function updateGhosts() {
+            ghosts.forEach(ghost => {
+                // Check start delay
+                if (ghost.startDelay > 0) {
+                    ghost.startDelay--;
+                    return;
+                }
+
+                // Simple AI: change direction at intersections
+                if (isAligned(ghost.position.x) && isAligned(ghost.position.y)) {
+                    const possibleDirections = [
+                        { x: 0, y: -1 },
+                        { x: 0, y: 1 },
+                        { x: -1, y: 0 },
+                        { x: 1, y: 0 }
+                    ].filter(dir => {
+                        const nextX = Math.round(ghost.position.x) + dir.x;
+                        const nextY = Math.round(ghost.position.y) + dir.y;
+                        return canMove(nextX, nextY) && 
+                               !(dir.x === -ghost.direction.x && dir.y === -ghost.direction.y);
+                    });
+
+                    if (possibleDirections.length > 0) {
+                        // Less aggressive AI - more randomness
+                        const dx = player.position.x - ghost.position.x;
+                        const dy = player.position.y - ghost.position.y;
+                        
+                        let bestDir = possibleDirections[0];
+                        let bestScore = -Infinity;
+                        
+                        possibleDirections.forEach(dir => {
+                            // Reduced player tracking (more random behavior)
+                            const score = (dir.x * dx + dir.y * dy) * 0.3 + Math.random() * 2;
+                            if (score > bestScore) {
+                                bestScore = score;
+                                bestDir = dir;
+                            }
+                        });
+                        
+                        ghost.direction = bestDir;
+                    }
+                }
+
+                // Move ghost
+                ghost.position.x += ghost.direction.x * ghost.speed;
+                ghost.position.y += ghost.direction.y * ghost.speed;
+                ghost.x = Math.round(ghost.position.x);
+                ghost.y = Math.round(ghost.position.y);
+
+                // Check collision with player (slightly smaller hitbox)
+                const dist = Math.sqrt(
+                    Math.pow(ghost.position.x - player.position.x, 2) + 
+                    Math.pow(ghost.position.y - player.position.y, 2)
+                );
+                
+                if (dist < 0.5) {
+                    gameRunning = false;
+                    showLoseModal();
+                }
+            });
+        }
+
+        function drawMaze() {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    const tile = maze[y][x];
+                    
+                    if (tile === 1) {
+                        // Draw wall with glow
+                        ctx.shadowBlur = 10;
+                        ctx.shadowColor = GREEN;
+                        ctx.fillStyle = GREEN;
+                        ctx.fillRect(
+                            x * TILE_SIZE + 2,
+                            y * TILE_SIZE + 2,
+                            TILE_SIZE - 4,
+                            TILE_SIZE - 4
+                        );
+                        ctx.shadowBlur = 0;
+                    } else if (tile === 2) {
+                        // Draw dot
+                        ctx.fillStyle = GREEN;
+                        ctx.fillRect(
+                            x * TILE_SIZE + TILE_SIZE / 2 - 2,
+                            y * TILE_SIZE + TILE_SIZE / 2 - 2,
+                            4,
+                            4
+                        );
+                    }
+                }
+            }
+        }
+
+        function drawPlayer() {
+            const px = player.position.x * TILE_SIZE;
+            const py = player.position.y * TILE_SIZE;
+            const size = TILE_SIZE * 0.8;
+            
+            ctx.save();
+            ctx.translate(px + TILE_SIZE / 2, py + TILE_SIZE / 2);
+            
+            // Rotate based on direction
+            if (player.direction.x === 1) ctx.rotate(0);
+            else if (player.direction.x === -1) ctx.rotate(Math.PI);
+            else if (player.direction.y === -1) ctx.rotate(-Math.PI / 2);
+            else if (player.direction.y === 1) ctx.rotate(Math.PI / 2);
+            
+            ctx.shadowBlur = 15;
+            ctx.shadowColor = GREEN;
+            ctx.fillStyle = GREEN;
+            
+            // Draw pacman with mouth
+            if (player.mouthOpen) {
+                ctx.beginPath();
+                ctx.arc(0, 0, size / 2, Math.PI / 6, -Math.PI / 6);
+                ctx.lineTo(0, 0);
+                ctx.closePath();
+                ctx.fill();
+            } else {
+                ctx.beginPath();
+                ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            ctx.shadowBlur = 0;
+            ctx.restore();
+        }
+
+        function drawGhosts() {
+            ghosts.forEach((ghost, index) => {
+                const gx = ghost.position.x * TILE_SIZE;
+                const gy = ghost.position.y * TILE_SIZE;
+                const size = TILE_SIZE * 0.8;
+                
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = GREEN;
+                ctx.fillStyle = GREEN;
+                
+                // Draw simple ghost shape
+                ctx.beginPath();
+                ctx.arc(gx + TILE_SIZE / 2, gy + TILE_SIZE / 2 - 2, size / 2, Math.PI, 0, false);
+                ctx.lineTo(gx + TILE_SIZE / 2 + size / 2, gy + TILE_SIZE / 2 + size / 2);
+                
+                // Wavy bottom
+                const waveOffset = (animationFrame + index * 5) % 10 < 5 ? 2 : -2;
+                ctx.lineTo(gx + TILE_SIZE / 2 + size / 3, gy + TILE_SIZE / 2 + size / 2 + waveOffset);
+                ctx.lineTo(gx + TILE_SIZE / 2, gy + TILE_SIZE / 2 + size / 2);
+                ctx.lineTo(gx + TILE_SIZE / 2 - size / 3, gy + TILE_SIZE / 2 + size / 2 + waveOffset);
+                ctx.lineTo(gx + TILE_SIZE / 2 - size / 2, gy + TILE_SIZE / 2 + size / 2);
+                
+                ctx.closePath();
+                ctx.fill();
+                
+                // Draw eyes
+                ctx.fillStyle = '#000';
+                ctx.fillRect(gx + TILE_SIZE / 2 - 4, gy + TILE_SIZE / 2 - 4, 3, 3);
+                ctx.fillRect(gx + TILE_SIZE / 2 + 1, gy + TILE_SIZE / 2 - 4, 3, 3);
+                
+                ctx.shadowBlur = 0;
+            });
+        }
+
+        function updateScore() {
+            scoreDisplay.textContent = `SCORE: ${score}`;
+        }
+
+        function startGame() {
+            welcomeModal.classList.remove('active');
+            gameRunning = true;
+        }
+
+        function showWinModal() {
+            winModal.classList.add('active');
+        }
+
+        function showLoseModal() {
+            finalScoreSpan.textContent = score;
+            loseModal.classList.add('active');
+        }
+
+        function restartGame() {
+            // Reset modals
+            winModal.classList.remove('active');
+            loseModal.classList.remove('active');
+            
+            // Reset game state
+            score = 0;
+            gameRunning = false;
+            updateScore();
+            
+            // Reset player
+            player.x = 9;
+            player.y = 15;
+            player.position = { x: 9, y: 15 };
+            player.direction = { x: 0, y: 0 };
+            player.nextDirection = { x: 0, y: 0 };
+            
+            // Reset ghosts with delays
+            ghosts[0].position = { x: 8, y: 9 };
+            ghosts[0].direction = { x: 1, y: 0 };
+            ghosts[0].startDelay = 60;
+            ghosts[1].position = { x: 10, y: 9 };
+            ghosts[1].direction = { x: -1, y: 0 };
+            ghosts[1].startDelay = 120;
+            
+            // Reset maze dots
+            for (let y = 0; y < GRID_HEIGHT; y++) {
+                for (let x = 0; x < GRID_WIDTH; x++) {
+                    if (maze[y][x] === 0) {
+                        // Only restore dots on paths (not in ghost house)
+                        if (y < 6 || y > 12 || x < 6 || x > 12) {
+                            maze[y][x] = 2;
+                        }
+                    }
+                }
+            }
+            
+            // Show welcome modal again
+            welcomeModal.classList.add('active');
+        }
+
+        function gameLoop() {
+            if (gameRunning) {
+                updatePlayer();
+                updateGhosts();
+            }
+            
+            drawMaze();
+            drawPlayer();
+            drawGhosts();
+            
+            animationFrame++;
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Start game
+        gameLoop();
+    </script>
+</body>
+</html>
